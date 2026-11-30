@@ -1,6 +1,6 @@
 import importlib
 
-from ds_project import paths
+from churn_poc import paths
 
 
 def test_defaults_inside_project():

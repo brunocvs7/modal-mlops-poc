@@ -1,4 +1,4 @@
-from ds_project.config import CONFIG
+from churn_poc.config import CONFIG
 
 
 def test_config_defaults():

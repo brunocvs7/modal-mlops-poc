@@ -1,6 +1,6 @@
 """Pipeline de treino: dados brutos → modelo salvo + métricas.
 
-uv run python -m ds_project.pipelines.train
+uv run python -m churn_poc.pipelines.train
 """
 
 import json
@@ -9,12 +9,12 @@ from pathlib import Path
 import joblib
 from sklearn.model_selection import train_test_split
 
-from ds_project import paths
-from ds_project.config import CONFIG
-from ds_project.data import clean, load_raw
-from ds_project.evaluate import compute_metrics
-from ds_project.features import build_features
-from ds_project.model import build_model
+from churn_poc import paths
+from churn_poc.config import CONFIG
+from churn_poc.data import clean, load_raw
+from churn_poc.evaluate import compute_metrics
+from churn_poc.features import build_features
+from churn_poc.model import build_model
 
 
 def run(raw_file: Path = paths.RAW_FILE) -> dict[str, float]:

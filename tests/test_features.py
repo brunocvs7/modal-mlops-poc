@@ -1,6 +1,6 @@
 import pandas as pd
 
-from ds_project.features import build_features
+from churn_poc.features import build_features
 
 
 def test_build_features():

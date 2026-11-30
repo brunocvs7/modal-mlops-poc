@@ -1,0 +1,21 @@
+# Configuração do fluxo de treino e inferência no Modal. Lida por src/churn_poc/mlops/settings.py.
+#
+# - A versão de um modelo NÃO fica aqui: ela é derivada do commit quando a rodada começa.
+# - O modo (experiment ou official) também não: ele vem de onde a rodada foi disparada.
+#   official = GitHub Actions + branch main + código sem alterações; experiment = qualquer outro caso.
+
+model: churn
+dataset_id: synth-2026-12-a
+
+# Volumes do Modal (criados uma vez com `modal volume create --version=2 <nome>`).
+volumes:
+  datasets: poc-datasets    # datasets/<dataset_id>/            (somente leitura no treino)
+  runs: poc-runs            # runs/<user>/<model>/<run_id>/      (experimentos, pode ser apagado)
+  artifacts: poc-artifacts  # models/<model>/<version>/          (versões oficiais, escritas uma vez)
+  io: poc-io                # entradas e saídas da inferência
+
+# Máquina de cada etapa. gpu: null = só CPU. Exemplos de GPU: T4, L4, A10, "H100:4".
+resources:
+  experiment: {cpu: 1, gpu: null, timeout_min: 15, sample_frac: 0.2}
+  official: {cpu: 2, gpu: null, timeout_min: 30}
+  inference: {cpu: 1, gpu: null, timeout_min: 10}

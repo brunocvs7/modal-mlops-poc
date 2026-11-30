@@ -1,6 +1,6 @@
-from ds_project.data import clean
-from ds_project.features import build_features
-from ds_project.model import build_model
+from churn_poc.data import clean
+from churn_poc.features import build_features
+from churn_poc.model import build_model
 
 
 def test_model_fits_and_predicts_probabilities(raw_df):
