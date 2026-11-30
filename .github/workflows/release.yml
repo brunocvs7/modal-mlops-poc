@@ -72,9 +72,12 @@ jobs:
           uv sync --locked
 
       - name: Implantar o app de inferência
+        env:
+          SHA: ${{ steps.meta.outputs.git_sha }}
         run: |
+          # A tag de deployment do Modal não aceita "/": usa <label>-<sha7> (ex.: v1-d1c9109).
           RELEASE_LABEL="$LABEL" RELEASE_VERSION="$VERSION" \
-            uv run modal deploy -m churn_poc.modal_apps.infer --tag "$TAG"
+            uv run modal deploy -m churn_poc.modal_apps.infer --tag "$LABEL-${SHA::7}"
 
       - name: Registrar a release na pasta da versão
         run: uv run python -m churn_poc.modal_apps.release record --version "$VERSION" --label "$LABEL"
