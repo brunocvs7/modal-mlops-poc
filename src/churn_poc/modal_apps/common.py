@@ -29,15 +29,23 @@ def python_version() -> str:
 
 SETTINGS: Settings = load_settings()
 
-# Dependências vêm do uv.lock (só o grupo principal, sem dev); o código do projeto entra por último,
-# para que mudar código não invalide a camada de dependências.
-IMAGE = (
-    modal.Image.debian_slim(python_version=python_version())
-    .uv_sync(uv_project_dir=str(paths.ROOT), extra_options="--no-dev")
-    .env({"MLOPS_CONFIG": CONTAINER_CONFIG, "PYTHONUNBUFFERED": "1"})
-    .add_local_file(paths.ROOT / "mlops.yaml", CONTAINER_CONFIG)
-    .add_local_python_source(PACKAGE)
-)
+
+def build_image(env: dict[str, str] | None = None) -> modal.Image:
+    """Imagem dos apps: dependências do uv.lock (sem o grupo dev), variáveis e código do projeto.
+
+    O Modal exige que `add_local_*` sejam os ÚLTIMOS passos: qualquer `.env()` ou instalação
+    depois deles falha no deploy. Por isso variáveis extras entram por parâmetro, antes do código.
+    """
+    return (
+        modal.Image.debian_slim(python_version=python_version())
+        .uv_sync(uv_project_dir=str(paths.ROOT), extra_options="--no-dev")
+        .env({"MLOPS_CONFIG": CONTAINER_CONFIG, "PYTHONUNBUFFERED": "1", **(env or {})})
+        .add_local_file(paths.ROOT / "mlops.yaml", CONTAINER_CONFIG)
+        .add_local_python_source(PACKAGE)
+    )
+
+
+IMAGE = build_image()
 
 
 def volume(role: str, read_only: bool = False) -> modal.Volume:

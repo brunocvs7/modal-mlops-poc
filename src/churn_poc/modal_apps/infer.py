@@ -19,7 +19,14 @@ import modal
 import pandas as pd
 
 from churn_poc.mlops import metadata, storage
-from churn_poc.modal_apps.common import IMAGE, SETTINGS, as_path, mounts, run_pipeline, volume
+from churn_poc.modal_apps.common import (
+    SETTINGS,
+    as_path,
+    build_image,
+    mounts,
+    run_pipeline,
+    volume,
+)
 
 # Lidas na hora do deploy e gravadas na imagem, para o container saber qual versão serve.
 RELEASE_LABEL = os.getenv("RELEASE_LABEL", "dev")
@@ -28,7 +35,7 @@ APP_NAME = f"{SETTINGS.model}-infer-{RELEASE_LABEL}"
 
 app = modal.App(
     APP_NAME,
-    image=IMAGE.env({"RELEASE_LABEL": RELEASE_LABEL, "RELEASE_VERSION": RELEASE_VERSION}),
+    image=build_image({"RELEASE_LABEL": RELEASE_LABEL, "RELEASE_VERSION": RELEASE_VERSION}),
 )
 
 
