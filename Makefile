@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup lint format test check ci demo train predict notebook clean
+.PHONY: help setup lint format test check ci demo train predict dataset modal-train modal-predict notebook clean
 
 ENV_FILE := $(if $(wildcard .env),--env-file .env,)
 RUN      := uv run $(ENV_FILE)
@@ -39,6 +39,15 @@ train: ## Treina com data/raw/dataset.csv (ou RAW_FILE do .env)
 
 predict: ## Gera predições (make predict INPUT=caminho.csv)
 	$(RUN) python -m $(PKG).pipelines.predict $(INPUT)
+
+dataset: ## Gera o dataset sintético da POC em data/raw/<dataset_id>/
+	$(RUN) python scripts/make_dataset.py
+
+modal-train: ## Experimento no Modal (amostra pequena, grava no volume de runs)
+	$(RUN) modal run -m $(PKG).modal_apps.train
+
+modal-predict: ## Predição com uma versão liberada (make modal-predict RELEASE=v1 INPUT=x.csv)
+	$(RUN) python client/predict.py --release $(RELEASE) --input $(INPUT) --output-dir data/predictions/$(RELEASE)
 
 notebook: ## Abre o Jupyter Lab no ambiente do projeto
 	$(RUN) --with jupyterlab jupyter lab
