@@ -186,9 +186,9 @@ def test_build_context_uncommitted_change_is_dirty_experiment(repo):
 def test_required_columns_are_the_raw_columns_the_model_uses(raw_df):
     df = clean(raw_df)
     model = build_model(seed=0).fit(build_features(df.drop(columns=["target"])), df["target"])
-    raw_with_extra = raw_df.assign(support_tickets=1)
+    raw_with_extra = raw_df.assign(unused_column=1)
     assert sorted(required_columns(model, raw_with_extra, "target")) == sorted(
-        ["age", "income", "tenure_months", "plan"]
+        ["age", "income", "tenure_months", "plan", "support_tickets"]
     )
 
 
