@@ -89,8 +89,9 @@ Algumas coisas ficam fora do `mlops.yaml` de propósito:
 - **Dados reais**: o dataset é montado e enviado à mão para `datasets/<dataset_id>/`, com o manifesto. Ele nunca é editado; dado novo ganha outro id.
 - **Modelos grandes (oracle, mmBERT)**:
   - GPU H100 no `mlops.yaml`;
-  - checkpoint e `retries`, porque o Modal limita cada tentativa a 24 horas;
-  - testar o `uv_sync` com o torch do índice cu128.
+  - checkpoint e `retries`, porque o Modal limita cada tentativa a 24 horas.
+- **`uv_sync` com o torch do índice cu128: testado no `predicao1`.** A imagem foi montada do `pyproject.toml` e do `uv.lock` reais do `event_prediction` (extra `training`). Instalou `torch 2.10.0+cu128` (CUDA 12.8) e `transformers 5.0.0`. Numa T4, `cuda_available` deu `true` e o `jhu-clsp/mmBERT-base` rodou uma passada na GPU (`cuda:0`, 1,2 GB). Portanto a imagem do oracle pode sair do `uv.lock`, sem `pip_install` com versões fixadas à mão.
+  - **Cuidado:** não devolva objetos do torch (por exemplo `torch.__version__`) de uma função remota para um cliente sem torch. Converta para `str` antes, porque a desserialização falha.
 - **Cuidados com volumes**:
   - não têm backup nem versionamento, e apagar é irreversível;
   - a última escrita vence;
