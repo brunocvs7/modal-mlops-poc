@@ -10,7 +10,6 @@ Rodada oficial, só pelo CI na main (ver .github/workflows/train.yml):
 
 import json
 import logging
-import os
 import platform
 import shutil
 import subprocess
@@ -74,7 +73,6 @@ def train(ctx_data: dict, resources: dict) -> dict:
         "modal_function_call_id": modal.current_function_call_id(),
         "python": platform.python_version(),
         "visible_gpus": _visible_gpus(),
-        "cpu_count": os.cpu_count(),
     }
     metadata.write_json(out_dir / metadata.METADATA_FILE, record)
     metadata.write_status(out_dir, metadata.RUNNING)
