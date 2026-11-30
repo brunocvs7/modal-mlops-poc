@@ -10,7 +10,10 @@ Rodada oficial, só pelo CI na main (ver .github/workflows/train.yml):
 
 import json
 import logging
+import os
 import platform
+import shutil
+import subprocess
 from dataclasses import asdict
 from pathlib import Path
 
@@ -29,6 +32,14 @@ SAMPLE_FILE = Path("/tmp/sample.csv")
 
 log = logging.getLogger(__name__)
 app = modal.App(APP_NAME, image=IMAGE)
+
+
+def _visible_gpus() -> list[str]:
+    """GPUs que o container enxerga (`nvidia-smi -L`); vazio quando roda só em CPU."""
+    if shutil.which("nvidia-smi") is None:
+        return []
+    result = subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True, check=False)
+    return [line.strip() for line in result.stdout.splitlines() if line.strip()]
 
 
 def _sample(raw_file: Path, frac: float) -> Path:
@@ -62,6 +73,8 @@ def train(ctx_data: dict, resources: dict) -> dict:
         "resources": resources,
         "modal_function_call_id": modal.current_function_call_id(),
         "python": platform.python_version(),
+        "visible_gpus": _visible_gpus(),
+        "cpu_count": os.cpu_count(),
     }
     metadata.write_json(out_dir / metadata.METADATA_FILE, record)
     metadata.write_status(out_dir, metadata.RUNNING)
