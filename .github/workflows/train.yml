@@ -1,0 +1,46 @@
+# Treino oficial no Modal a cada merge na main que mude o modelo.
+#
+# O job só implanta o app de treino e dispara a rodada (spawn): termina em poucos minutos, sem
+# esperar o treino. O resultado fica em <volume artifacts>:models/<model>/<AAAAMMDD>-<sha7>/,
+# com status.json, metadata.json (commit, uv.lock, dataset) e as métricas.
+#
+# Requer os secrets MODAL_TOKEN_ID e MODAL_TOKEN_SECRET.
+name: train
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "mlops.yaml"
+      - "pyproject.toml"
+      - "uv.lock"
+  workflow_dispatch: # retreinar a main sem mudança de código (ex.: dataset novo)
+
+concurrency:
+  group: train-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  train:
+    name: train
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.2.0
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+
+      - name: Implantar o app de treino deste commit
+        run: uv run modal deploy -m churn_poc.modal_apps.train --tag "${GITHUB_SHA::7}"
+
+      - name: Disparar a rodada oficial
+        run: uv run python -m churn_poc.modal_apps.dispatch

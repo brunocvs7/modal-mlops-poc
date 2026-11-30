@@ -1,6 +1,6 @@
 """Pipeline de inferência: dados novos → predições, com a MESMA limpeza e features do treino.
 
-uv run python -m ds_project.pipelines.predict [caminho/do/arquivo.csv]
+uv run python -m churn_poc.pipelines.predict [caminho/do/arquivo.csv]
 """
 
 import sys
@@ -9,10 +9,10 @@ from pathlib import Path
 import joblib
 import pandas as pd
 
-from ds_project import paths
-from ds_project.config import CONFIG
-from ds_project.data import clean, load_raw
-from ds_project.features import build_features
+from churn_poc import paths
+from churn_poc.config import CONFIG
+from churn_poc.data import clean, load_raw
+from churn_poc.features import build_features
 
 
 def run(input_file: Path = paths.RAW_FILE) -> pd.DataFrame:

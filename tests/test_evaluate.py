@@ -1,4 +1,4 @@
-from ds_project.evaluate import compute_metrics
+from churn_poc.evaluate import compute_metrics
 
 
 def test_perfect_predictions():

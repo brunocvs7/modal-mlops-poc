@@ -1,6 +1,6 @@
 import pandas as pd
 
-from ds_project.data import clean, load_raw
+from churn_poc.data import clean, load_raw
 from tests.conftest import SAMPLE
 
 

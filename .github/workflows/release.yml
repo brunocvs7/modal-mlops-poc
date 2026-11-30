@@ -1,0 +1,89 @@
+# Libera uma versão oficial: cria a tag <model>/<label> no commit que treinou a versão e implanta
+# o app de inferência <model>-infer-<label> A PARTIR DESSA TAG (código e uv.lock daquele commit).
+#
+# Rodar de novo para um rótulo que já existe reimplanta a mesma versão (ex.: depois de um
+# `modal app stop`), desde que a tag aponte para o mesmo commit.
+#
+#   gh workflow run release -f version=20261201-abc1234 -f label=v1
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Pasta da versão em models/<model>/ (ex.: 20261201-abc1234)"
+        required: true
+      label:
+        description: "Rótulo da release (v1, v2, ...)"
+        required: true
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write # criar e enviar a tag
+
+jobs:
+  release:
+    name: release
+    runs-on: ubuntu-latest
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+      VERSION: ${{ inputs.version }}
+      LABEL: ${{ inputs.label }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v10.2.0
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+
+      - name: Ler a versão (commit e estado)
+        id: meta
+        run: uv run python -m churn_poc.modal_apps.release show --version "$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Criar ou conferir a tag
+        env:
+          SHA: ${{ steps.meta.outputs.git_sha }}
+          TAG: ${{ steps.meta.outputs.model }}/${{ inputs.label }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            existing=$(git rev-list -n 1 "$TAG")
+            if [ "$existing" != "$SHA" ]; then
+              echo "::error::a tag $TAG já existe e aponta para $existing, não para $SHA"
+              exit 1
+            fi
+            echo "tag $TAG já existe no commit certo; só reimplanta"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$TAG" "$SHA" -m "release $TAG (versão $VERSION)"
+            git push origin "refs/tags/$TAG"
+          fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: Usar o código da tag
+        run: |
+          git checkout --quiet "refs/tags/$TAG"
+          uv sync --locked
+
+      - name: Implantar o app de inferência
+        run: |
+          RELEASE_LABEL="$LABEL" RELEASE_VERSION="$VERSION" \
+            uv run modal deploy -m churn_poc.modal_apps.infer --tag "$TAG"
+
+      - name: Registrar a release na pasta da versão
+        run: uv run python -m churn_poc.modal_apps.release record --version "$VERSION" --label "$LABEL"
+
+      - name: Resumo
+        run: |
+          {
+            echo "### Release $TAG"
+            echo "- versão: \`$VERSION\`"
+            echo "- commit: \`${{ steps.meta.outputs.git_sha }}\`"
+            echo "- app: \`${{ steps.meta.outputs.model }}-infer-$LABEL\`"
+          } >> "$GITHUB_STEP_SUMMARY"
