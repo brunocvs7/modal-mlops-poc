@@ -55,7 +55,7 @@ resources:
 Algumas coisas ficam fora do `mlops.yaml` de propósito:
 - **A versão**: é derivada do commit.
 - **O modo**: vem de onde a rodada foi disparada.
-- **A máquina**: é aplicada na hora da chamada com `Function.with_options(cpu=..., gpu=..., timeout=...)`, sem precisar de uma função por tipo de máquina.
+- **A máquina**: cada modo tem a sua função (`train_experiment` e `train_official`), com `cpu`, `gpu` e `timeout` do `mlops.yaml` declarados no decorador no momento do deploy. Assim o dashboard do Modal mostra a máquina verdadeira (ver aprendizado 7).
 
 ## Resultado da POC (30/11/2026, workspace pessoal `bcv-10234`)
 
@@ -78,6 +78,7 @@ Algumas coisas ficam fora do `mlops.yaml` de propósito:
 4. **O `spawn` num app implantado continua depois que o CI sai**, então o limite de 6 horas dos jobs do GitHub não pesa.
 5. **Um token pessoal basta para o CI.** Service users e ambientes restritos (plano Team) não são necessários para começar.
 6. **`os.cpu_count()` dentro do container mostra os núcleos da máquina física**, não os reservados para o container. Não registre esse número.
+7. **O dashboard do Modal mostra a máquina do decorador.** Uma função declarada sem GPU e chamada com `with_options(gpu="T4")` usa a T4 de verdade (`nvidia-smi` e `torch.cuda` confirmam), mas o painel continua exibindo "CPU". Com `@app.function(gpu="T4")` o painel mostra "T4 GPU". Por isso a POC tem uma função por modo, com a máquina no decorador, em vez de uma função única com `with_options`.
 
 ## Para levar à empresa
 
