@@ -67,7 +67,7 @@ Algumas coisas ficam fora do `mlops.yaml` de propósito:
 | v2 ao lado | PR #5 (usa `support_tickets`) → `20261130-fdc73d8`, ROC AUC 0,70, tag `churn/v2`, app `churn-infer-v2` |
 | Container cliente | `client-smoke` no Actions:<br/>• v1 sem a coluna nova: 300 predições<br/>• v2 com a coluna: 300 predições<br/>• v2 sem a coluna: recusada com `InputSchemaError` |
 | Versão antiga de volta | `modal app stop churn-infer-v1`, depois `release.yml` de novo a partir da tag. Predições idênticas (md5 `2d91ca3b…` antes e depois) |
-| GPU pelo YAML | **Não testado.** O workspace pessoal não tem forma de pagamento, e o Modal recusa GPU sem ela. O caminho é o mesmo do CPU: `gpu: T4` no YAML, e o `visible_gpus` do `metadata.json` confirma a GPU recebida |
+| GPU pelo YAML | No workspace pessoal o Modal recusa GPU sem forma de pagamento. Testado no workspace do time (`predicao1`) com um app temporário: a mesma função chamada com `with_options(gpu="T4")` enxergou `GPU 0: Tesla T4`, e sem GPU não enxergou nenhuma. Na POC, o `visible_gpus` do `metadata.json` registra a GPU recebida |
 | CI do template | `make ci` verde em todos os PRs (43 testes, deptry, contrato do pipeline) |
 
 ### O que aprendemos
