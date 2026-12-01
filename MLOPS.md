@@ -67,6 +67,7 @@ Toda mudança de modelo vira uma versão nova pelo mesmo caminho: branch, experi
 | **B. Feature derivada de colunas existentes** | `many_tickets = support_tickets >= 3` | Não muda | `features.py`, `model.py`, testes | Nada muda |
 | **C. Coluna bruta nova** | `monthly_logins`, vinda de outra fonte | `dataset_id` novo, com a coluna | Extração ou gerador, `features.py`, `model.py`, **`tests/fixtures/sample_raw.csv`**, testes, `dataset_id` | **Precisa mandar a coluna** para a versão nova |
 | **D. Coluna deixa de ser usada** | O modelo não usa mais `plan` | Opcional | `features.py`, `model.py`, testes | A versão nova não exige mais a coluna |
+| **E. Metodologia de modelagem** | RandomForest para XGBoost, split temporal, outro alvo | Só se o alvo mudar | `model.py`; às vezes `evaluate.py`, `config.py`, `pyproject.toml` e `uv.lock` | Entrada igual; **a escala do score pode mudar** |
 
 ### Regra principal: feature engineering mora no `features.py`
 
@@ -91,6 +92,26 @@ O fluxo cuida sozinho do resto:
 
 Na prática, quem consome passa a mandar a coluna nova e troca o rótulo da release (`v2` para `v3`). As duas versões ficam no ar durante a migração.
 
+### Caso E: mudança de metodologia de modelagem
+
+Cabe aqui tudo que muda **como** o modelo aprende, e não com quais dados:
+- **algoritmo**;
+- **pré-processamento** no `Pipeline`: imputação, encoding, balanceamento;
+- **hiperparâmetros**;
+- **validação**: split aleatório para temporal, validação cruzada;
+- **métrica, calibração e limiar**;
+- **definição do alvo**.
+
+O fluxo é o mesmo, com sete pontos de atenção:
+
+1. **Dependência nova** (`uv add xgboost`) muda o `pyproject.toml` e o `uv.lock`. A imagem da versão nova é remontada, o hash do `uv.lock` no `metadata.json` muda e o `train.yml` dispara. As versões já liberadas não são afetadas: cada uma roda a imagem montada a partir da sua tag.
+2. **A saída muda de significado.** Outro algoritmo produz scores com outra escala e outra calibração. Um limiar de decisão escolhido em cima da versão anterior deixa de valer. A entrada continua igual (o `input_columns.json` confirma), mas quem consome precisa ser avisado antes da release.
+3. **Compare uma mudança de cada vez.** Se o algoritmo, o split e o dataset mudam no mesmo PR, não dá para saber o que melhorou ou piorou. Mudanças em `evaluate.py` ou no split tornam as métricas incomparáveis com as da versão anterior. Para comparar duas versões, avalie as duas no **mesmo** conjunto de teste.
+4. **Reprodutibilidade.** O `ds_check` treina duas vezes e exige métricas idênticas. O algoritmo novo precisa receber `random_state=CONFIG.seed`. Treinos em GPU podem não ser determinísticos e quebrar essa verificação.
+5. **Máquina.** Uma metodologia mais pesada pode pedir GPU ou mais tempo: ajuste `resources` no `mlops.yaml`. O limite é de 24 h por tentativa.
+6. **Formato do modelo.** Os pipelines do template salvam e carregam com `joblib`. Isso funciona para qualquer modelo com a interface do scikit-learn, como XGBoost e LightGBM nas versões sklearn. Um modelo em PyTorch puro não cabe nos pipelines atuais, que o template não permite editar. Esse é um limite do template, e um modelo como o oracle vai precisar de um contrato próprio de treino e predição.
+7. **Definição do alvo.** Se o alvo é calculado na montagem do dataset, mudá-lo é também um caso A ou C: `dataset_id` novo. O alvo nunca entra no `features.py`, porque a inferência não o tem.
+
 ### O que checar no PR
 
 - [ ] A feature é calculada no `features.py` a partir de colunas brutas, e não no dataset.
@@ -98,6 +119,8 @@ Na prática, quem consome passa a mandar a coluna nova e troca o rótulo da rele
 - [ ] A amostra `tests/fixtures/sample_raw.csv` tem todas as colunas brutas que o modelo usa.
 - [ ] O experimento da branch mostra no `metadata.json` o `dataset_id` e as `input_columns` esperados.
 - [ ] Se as colunas exigidas mudaram, quem consome a inferência foi avisado antes da release.
+- [ ] Se a metodologia mudou: o PR muda uma coisa de cada vez, as métricas foram comparadas no mesmo conjunto de teste, e quem consome sabe que a escala do score pode mudar.
+- [ ] Dependência nova entrou com `uv add` (não à mão), e o `make ci` passou, inclusive a verificação de seed do `ds_check`.
 
 ## Resultado da POC (30/11/2026, workspace pessoal `bcv-10234`)
 
