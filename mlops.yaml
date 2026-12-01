@@ -5,7 +5,7 @@
 #   official = GitHub Actions + branch main + código sem alterações; experiment = qualquer outro caso.
 
 model: churn
-dataset_id: synth-2026-12-a
+dataset_id: synth-2026-12-b
 
 # Volumes do Modal (criados uma vez com `modal volume create --version=2 <nome>`).
 volumes:
