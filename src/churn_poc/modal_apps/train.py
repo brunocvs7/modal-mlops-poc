@@ -11,6 +11,8 @@ Rodada oficial, só pelo CI na main (ver .github/workflows/train.yml):
 import json
 import logging
 import platform
+import shutil
+import subprocess
 from dataclasses import asdict
 from pathlib import Path
 
@@ -20,7 +22,7 @@ import pandas as pd
 
 from churn_poc.config import CONFIG
 from churn_poc.mlops import metadata, storage
-from churn_poc.mlops.context import OFFICIAL, RunContext, build_context
+from churn_poc.mlops.context import EXPERIMENT, OFFICIAL, RunContext, build_context
 from churn_poc.mlops.schema import required_columns
 from churn_poc.modal_apps.common import IMAGE, SETTINGS, as_path, mounts, run_pipeline, volume
 
@@ -31,6 +33,14 @@ log = logging.getLogger(__name__)
 app = modal.App(APP_NAME, image=IMAGE)
 
 
+def _visible_gpus() -> list[str]:
+    """GPUs que o container enxerga (`nvidia-smi -L`); vazio quando roda só em CPU."""
+    if shutil.which("nvidia-smi") is None:
+        return []
+    result = subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True, check=False)
+    return [line.strip() for line in result.stdout.splitlines() if line.strip()]
+
+
 def _sample(raw_file: Path, frac: float) -> Path:
     """Amostra reprodutível do dataset (modo experimento)."""
     df = pd.read_csv(raw_file)
@@ -38,13 +48,30 @@ def _sample(raw_file: Path, frac: float) -> Path:
     return SAMPLE_FILE
 
 
-@app.function(
-    volumes=mounts(datasets=True, runs=False, artifacts=False),
-    **SETTINGS.resources["experiment"].modal_options(),
-)
-def train(ctx_data: dict, resources: dict) -> dict:
+VOLUMES = mounts(datasets=True, runs=False, artifacts=False)
+
+
+# Uma função por modo, com a máquina do mlops.yaml no DECORADOR: é o que o dashboard do Modal
+# mostra (CPU, T4 GPU...). Máquina trocada só com `with_options` é usada de verdade, mas o
+# painel continua exibindo a do decorador.
+@app.function(volumes=VOLUMES, **SETTINGS.resources[EXPERIMENT].modal_options())
+def train_experiment(ctx_data: dict) -> dict:
+    """Rodada de experimento: amostra e máquina de `resources.experiment`, grava em runs."""
+    return _train(ctx_data, EXPERIMENT)
+
+
+@app.function(volumes=VOLUMES, **SETTINGS.resources[OFFICIAL].modal_options())
+def train_official(ctx_data: dict) -> dict:
+    """Rodada oficial: dataset completo e máquina de `resources.official`, grava em artifacts."""
+    return _train(ctx_data, OFFICIAL)
+
+
+def _train(ctx_data: dict, expected_mode: str) -> dict:
     """Treina com o pipeline do template e grava modelo, métricas e metadados no volume."""
     ctx = RunContext.from_dict(ctx_data)
+    if ctx.mode != expected_mode:
+        raise ValueError(f"rodada {ctx.mode} chamada pela função de {expected_mode}")
+    resources = asdict(SETTINGS.resources[expected_mode])
     role, relative = storage.output_location(ctx)
     out_dir = as_path(role, relative)
     out_volume = volume(role)
@@ -62,6 +89,7 @@ def train(ctx_data: dict, resources: dict) -> dict:
         "resources": resources,
         "modal_function_call_id": modal.current_function_call_id(),
         "python": platform.python_version(),
+        "visible_gpus": _visible_gpus(),
     }
     metadata.write_json(out_dir / metadata.METADATA_FILE, record)
     metadata.write_status(out_dir, metadata.RUNNING)
@@ -113,11 +141,7 @@ def main() -> None:
     ctx = build_context(SETTINGS)
     if ctx.mode == OFFICIAL:
         raise SystemExit("rodadas oficiais só pelo CI: use churn_poc.modal_apps.dispatch")
-    resources = SETTINGS.resources["experiment"]
     if ctx.dirty:
         print("aviso: há alterações sem commit; a rodada fica marcada com dirty=true")
     print(f"experimento {ctx.run_id} (commit {ctx.short_sha}) → {SETTINGS.volumes['runs']}")
-    result = train.with_options(**resources.modal_options()).remote(
-        ctx.to_dict(), asdict(resources)
-    )
-    print(json.dumps(result, indent=2))
+    print(json.dumps(train_experiment.remote(ctx.to_dict()), indent=2))

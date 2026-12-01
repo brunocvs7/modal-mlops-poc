@@ -6,7 +6,6 @@ Chamado pelo .github/workflows/train.yml depois do `modal deploy`:
 
 import os
 import sys
-from dataclasses import asdict
 from pathlib import Path
 
 import modal
@@ -26,10 +25,9 @@ def main() -> None:
         )
 
     resources = settings.resources[OFFICIAL]
-    function = modal.Function.from_name(f"{settings.model}-train", "train")
-    call = function.with_options(**resources.modal_options()).spawn(
-        ctx.to_dict(), asdict(resources)
-    )
+    # A máquina vem do decorador de train_official (lida do mlops.yaml no deploy deste commit).
+    function = modal.Function.from_name(f"{settings.model}-train", "train_official")
+    call = function.spawn(ctx.to_dict())
 
     _, relative = storage.output_location(ctx)
     lines = [

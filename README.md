@@ -1,5 +1,7 @@
 # ds-project-template
 
+> **POC de MLOps no Modal:** veja [MLOPS.md](MLOPS.md) para o fluxo de treino, versionamento e inferência, e para os resultados.
+
 Template para projetos de Data Science em Python. Todo projeto criado a partir dele já vem com:
 
 - **ambiente reprodutível** com [uv](https://docs.astral.sh/uv/) (Python fixo + lockfile);
