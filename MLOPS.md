@@ -57,6 +57,48 @@ Algumas coisas ficam fora do `mlops.yaml` de propósito:
 - **O modo**: vem de onde a rodada foi disparada.
 - **A máquina**: cada modo tem a sua função (`train_experiment` e `train_official`), com `cpu`, `gpu` e `timeout` do `mlops.yaml` declarados no decorador no momento do deploy. Assim o dashboard do Modal mostra a máquina verdadeira (ver aprendizado 7).
 
+## Mudanças de dados e de features: o que cada caso muda no fluxo
+
+Toda mudança de modelo vira uma versão nova pelo mesmo caminho: branch, experimento, PR, merge (treino oficial) e release. O que varia é **quais arquivos mudam** e **se quem chama a inferência precisa mudar junto**.
+
+| Caso | Exemplo | Dataset | O que muda no código | Quem chama a inferência |
+|---|---|---|---|---|
+| **A. Mais dados, mesmas colunas** | Chegaram mais clientes | `dataset_id` novo | Só o `dataset_id` no `mlops.yaml` | Nada muda |
+| **B. Feature derivada de colunas existentes** | `many_tickets = support_tickets >= 3` | Não muda | `features.py`, `model.py`, testes | Nada muda |
+| **C. Coluna bruta nova** | `monthly_logins`, vinda de outra fonte | `dataset_id` novo, com a coluna | Extração ou gerador, `features.py`, `model.py`, **`tests/fixtures/sample_raw.csv`**, testes, `dataset_id` | **Precisa mandar a coluna** para a versão nova |
+| **D. Coluna deixa de ser usada** | O modelo não usa mais `plan` | Opcional | `features.py`, `model.py`, testes | A versão nova não exige mais a coluna |
+
+### Regra principal: feature engineering mora no `features.py`
+
+Toda feature é calculada a partir das **colunas brutas** dentro de `build_features`. O treino e a inferência rodam esse mesmo código: o app de inferência recebe dados brutos e aplica o `features.py` da sua própria tag.
+
+**Não grave features já calculadas no dataset.** Se `many_tickets` for calculada só na montagem do CSV, o treino funciona, mas a inferência recebe dados brutos e não tem como calculá-la. O resultado é um erro de colunas ou, pior, um modelo que em produção vê dados diferentes dos que viu no treino. Transformações que aprendem com os dados (scaler, encoder, imputer) ficam no `Pipeline` do `model.py`, como o template já determina.
+
+### Caso C, passo a passo (coluna bruta nova)
+
+1. **Dataset:** gere ou extraia o dataset com a coluna nova num `dataset_id` **novo** e envie com `modal volume put`. Nunca edite um dataset já enviado.
+2. **`mlops.yaml`:** aponte `dataset_id` para o novo.
+3. **`features.py` e `model.py`:** use a coluna. Se ela entra direto no modelo, acrescente-a a `NUMERIC` ou `CATEGORICAL`.
+4. **Amostra do template:** acrescente a coluna em `tests/fixtures/sample_raw.csv`, com valores plausíveis gerados com `CONFIG.seed`. O `ds_check` do CI treina e prediz com essa amostra; sem a coluna, o job `conformance` falha.
+5. **Testes:** um teste para cada feature nova em `tests/test_features.py`. Se houver um teste de colunas exigidas, atualize a lista esperada.
+6. **Experimento, PR, merge e release**, como sempre.
+
+O fluxo cuida sozinho do resto:
+
+- **Colunas exigidas:** o `input_columns.json` da versão nova passa a listar a coluna. Ele é descoberto removendo uma coluna por vez, não mantido à mão.
+- **Entrada antiga:** chamar a versão nova sem a coluna dá `InputSchemaError: ... faltam ['monthly_logins']`, antes de qualquer predição.
+- **Versões anteriores:** continuam aceitando a entrada antiga, porque cada app roda o código da sua tag. Colunas a mais na entrada são ignoradas.
+
+Na prática, quem consome passa a mandar a coluna nova e troca o rótulo da release (`v2` para `v3`). As duas versões ficam no ar durante a migração.
+
+### O que checar no PR
+
+- [ ] A feature é calculada no `features.py` a partir de colunas brutas, e não no dataset.
+- [ ] O `dataset_id` mudou se o conteúdo do dataset mudou.
+- [ ] A amostra `tests/fixtures/sample_raw.csv` tem todas as colunas brutas que o modelo usa.
+- [ ] O experimento da branch mostra no `metadata.json` o `dataset_id` e as `input_columns` esperados.
+- [ ] Se as colunas exigidas mudaram, quem consome a inferência foi avisado antes da release.
+
 ## Resultado da POC (30/11/2026, workspace pessoal `bcv-10234`)
 
 | Passo | Evidência |
